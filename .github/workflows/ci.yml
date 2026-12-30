@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-offline:
+    name: Pytest (offline core, no bittensor dep)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e .
+      - run: pytest -v
+
+  test-bittensor-v11-and-ci-gates:
+    name: Bittensor v11 SDK Bridge & CLI Drift Gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[bittensor]"
+      - run: pytest -v
+      - name: Verify recorded Finney mainnet fixtures
+        run: |
+          bt-replay verify fixtures/sn1_finney_live.json
+          bt-replay verify fixtures/sn8_finney_live.json
+      - name: Run adversarial stress suite on hardened v2 scorer
+        run: |
+          bt-replay fuzz --fixture fixtures/sn1_finney_live.json \
+            --scoring examples.subnet_validator.scoring_v2:score_miners
+      - name: Confirm CI drift gate passes within approved migration budget
+        run: |
+          bt-replay diff --fixture fixtures/sn1_finney_live.json \
+            --baseline fixtures/sn1_v1_baseline.json \
+            --candidate examples.subnet_validator.scoring_v2:score_miners \
+            --max-l1 0.22 --max-uid-delta 0.06 --min-spearman 0.95 --max-top-k-churn 0.10
+      - name: Confirm CI drift gate fails non-zero when drift exceeds tight budget
+        run: |
+          if bt-replay diff --fixture fixtures/sn1_finney_live.json \
+            --baseline fixtures/sn1_v1_baseline.json \
+            --candidate examples.subnet_validator.scoring_v2:score_miners \
+            --max-l1 0.001; then
+            echo "Expected tight drift gate to fail!" && exit 1
+          else
+            echo "Tight drift gate exited non-zero as expected."
+          fi
+      - name: Regenerate static HTML report and check integrity
+        run: |
+          bt-replay report --fixture fixtures/sn1_finney_live.json \
+            --extra-fixture fixtures/sn8_finney_live.json \
+            --baseline examples.subnet_validator.scoring_v1:score_miners \
+            --candidate examples.subnet_validator.scoring_v2:score_miners \
+            --baseline-label "scoring_v1 (baseline)" \
+            --candidate-label "scoring_v2 (hardened)" \
+            --max-l1 0.05 --max-uid-delta 0.005 \
+            -o /tmp/bt-replay-report.html
+          test -s /tmp/bt-replay-report.html

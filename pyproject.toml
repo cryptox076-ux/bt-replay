@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bt-replay"
+version = "0.1.0"
+description = "Deterministic record/replay regression testing and CI drift gating for Bittensor subnet validator scoring functions."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "cryptox076-ux" }]
+keywords = ["bittensor", "subnet", "validator", "testing", "pytest", "regression", "replay"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "pytest>=7.4",
+]
+
+[project.optional-dependencies]
+bittensor = [
+    "bittensor>=11.0.0,<12.0.0",
+]
+dev = [
+    "pytest>=7.4",
+    "bittensor>=11.0.0,<12.0.0",
+]
+
+[project.scripts]
+bt-replay = "bt_replay.cli:main"
+
+[project.entry-points.pytest11]
+bt_replay = "bt_replay.pytest_plugin"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "examples"]
+pythonpath = ["src", "."]
