@@ -40,6 +40,7 @@ Every fixture explicitly tags what is real on-chain data vs synthetic data in `p
 |---|---|---|
 | `fixtures/sn1_finney_live.json` | **Real recorded Finney mainnet** — SN1 (Apex), block `#9833943`, all 256 live UIDs, SS58 hotkeys/coldkeys, stakes, incentives, dividends, validator permits (`bittensor 11.3.18`, read-only, no wallet/TAO). | **Synthetic deterministic** (`synthetic_deterministic`) — anchored to real recorded UIDs/hotkeys/incentives because off-chain miner query-response payloads are not stored on-chain. |
 | `fixtures/sn8_finney_live.json` | **Real recorded Finney mainnet** — SN8 (Vanta), block `#9833943`, all 256 live UIDs. | **Synthetic deterministic** (`synthetic_deterministic`). |
+| `fixtures/sn8_jsonl_predictions.json` | Same **real recorded Finney mainnet** SN8 metagraph, block `#9833943`. | **Synthetic deterministic** predictions imported from `examples/sn8_taoshi/synthetic_predictions.jsonl`. |
 | Adversarial cases (`bt-replay fuzz`) | **Real recorded Finney mainnet** (inherited from base fixture). | **Adversarial perturbed** (`adversarial_perturbed`) — deterministic fault injections for stress testing. |
 
 ---
@@ -117,7 +118,50 @@ def test_validator_scoring_regression(bt_replay):
     )
 ```
 
-### Bittensor v11 SDK Bridge
+## Import a Validator JSONL Log
+
+`bt-replay import-jsonl` replaces the responses in an existing fixture while keeping its verified metagraph:
+
+```bash
+bt-replay import-jsonl --log queries.jsonl \
+  --base-fixture fixtures/sn8_finney_live.json \
+  --source captured_validator_log \
+  -o fixtures/my_captured_round.json
+```
+
+Each line is one response:
+
+```json
+{"uid": 117, "query_id": "q1", "response_text": "[100.1, 101.2]", "latency_ms": 120, "timestamp_block": 9833943, "quality_score": 0.9, "status_code": 200, "metadata": {}}
+```
+
+Required fields are `response_text` and either `uid` or `hotkey` (if both are given, they must match the metagraph). Optional fields default to: generated `query_id`, `latency_ms=0`, `quality_score=0`, the metagraph block, UTF-8 response length for `payload_bytes`, `status_code=200`, and empty `metadata`.
+
+For logs with different names, repeat `--map FIELD=path.to.value`, for example `--map hotkey=miner.hotkey`. Other existing fields keep their names. When mapping is enabled, unmapped log fields are ignored. The whole import fails, with the line number, if any line is invalid. `--allow-nonfinite` retains NaN/Inf numbers for fault tests. Declare the source as `captured_validator_log` or `synthetic_deterministic`; otherwise it is tagged `imported_jsonl`.
+
+## Open-Source Subnet Example: Historical SN8
+
+[`examples/sn8_taoshi`](examples/sn8_taoshi/README.md) runs the original MIT-licensed scoring code from Taoshidev's historical SN8 prediction subnet on a JSONL-imported log.
+
+## Reusable GitHub Action
+
+In another subnet repository, check out that repository, set up Python, and add:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: actions/setup-python@v5
+  with:
+    python-version: "3.12"
+- uses: cryptox076-ux/bt-replay@main
+  with:
+    fixture: fixtures/round.json
+    baseline: fixtures/baseline.json
+    candidate: my_subnet.validator:score_miners
+```
+
+Optional inputs: `max-l1`, `max-uid-delta`, `min-spearman`, `max-top-k-churn`, `top-k`, `fuzz`, `report`, `extras`, `install`, `working-directory`, `output-dir`, `upload-artifacts`, and `artifact-name`. See [`action.yml`](action.yml) for defaults. `report: "true"` requires both baseline and candidate to be Python callables. The action fails on a bad checksum or a failed gate, writes a job summary, and uploads artifacts. Pin a commit SHA instead of `@main` for reproducible builds. If the action runs in a non-editable virtual environment without pip, install bt-replay yourself and set `install: "false"`.
+
+## Bittensor v11 SDK Bridge
 
 When `bittensor>=11` is installed, any recorded fixture can be converted back into a real `bittensor.Metagraph` object offline:
 
@@ -142,4 +186,4 @@ bt_metagraph = fx.metagraph.to_bittensor_metagraph()  # real bittensor.Metagraph
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Vendored third-party code retains its original license; see [examples/sn8_taoshi/upstream/LICENSE](examples/sn8_taoshi/upstream/LICENSE).

@@ -77,14 +77,21 @@
     <div class="badges">
       <span class='pill fail'>CI GATE: DRIFT BLOCKED</span>
       <span class="pill info">SN1 · Block #9,833,943</span>
-      <span class="pill pass">Hardened v2 Adversarial: 6/6</span>
+      <span class="pill pass">Candidate Adversarial: 6/6</span>
     </div>
   </header>
 
+  <div class="alert honesty"><strong>Open-source subnet example:</strong> <a href="sn8.html">SN8 historical Taoshidev scoring, imported from JSONL →</a></div>
+
   <div class="alert honesty">
     <strong>Data Provenance Transparency:</strong>
-    Metagraph snapshots (all 256 UIDs, SS58 hotkeys/coldkeys, stakes, incentives, dividends, validator permits, and block metadata) were recorded read-only from live <strong>Bittensor Finney mainnet</strong> via <code>bittensor 11.3.18</code> with no wallet and no TAO.
-    Off-chain miner query-response payloads are <strong>deterministically synthesized</strong> (explicitly tagged <code>synthetic_deterministic</code>) and perturbed by the adversarial suite (<code>adversarial_perturbed</code>) for repeatable offline CI testing.
+    Primary fixture: metagraph source <code>real_finney_mainnet</code>
+    (network <code>finney</code>, 256 UIDs,
+    recorded 2026-12-30T10:45:48Z, Bittensor SDK
+    <code>11.3.18</code>).
+    Miner query-response payloads: <code>synthetic_deterministic</code>.
+    Metagraph neurons, hotkeys, stakes, incentives, and block metadata were recorded read-only from the live public Bittensor chain (no wallet, no TAO). Miner query-response payloads are deterministically synthesized for offline scoring regression tests.
+    Adversarial tests generate additional <code>adversarial_perturbed</code> responses.
   </div>
 
   <div class="grid-kpi">
@@ -96,7 +103,7 @@
     <div class="kpi">
       <div class="label">Max Single-UID Delta</div>
       <div class="val">0.0534</div>
-      <div class="hint">UID 248 · Budget ≤ 0.0100</div>
+      <div class="hint">UID 248 · Budget ≤ 0.0050</div>
     </div>
     <div class="kpi">
       <div class="label">Spearman Rank ρ</div>
@@ -111,16 +118,16 @@
     <div class="kpi">
       <div class="label">Adversarial Scorecard</div>
       <div class="val">1/6 → 6/6</div>
-      <div class="hint">v1 baseline vs v2 hardened</div>
+      <div class="hint">baseline vs candidate</div>
     </div>
   </div>
 
-  <div class='alert fail-box'><strong>Triggered CI Drift Gate (non-zero exit in GitHub Actions):</strong><ul><li>L1 drift 0.188873 exceeds budget 0.050000</li><li>Max UID delta 0.053439 (UID 248) exceeds budget 0.010000</li></ul></div>
+  <div class='alert fail-box'><strong>Triggered CI Drift Gate (non-zero exit in GitHub Actions):</strong><ul><li>L1 drift 0.188873 exceeds budget 0.050000</li><li>Max UID delta 0.053439 (UID 248) exceeds budget 0.005000</li></ul></div>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="showTab('drift', this)">1. Scoring Drift Diff (v1 vs v2)</button>
+    <button class="tab-btn active" onclick="showTab('drift', this)">1. Scoring Drift Diff (baseline vs candidate)</button>
     <button class="tab-btn" onclick="showTab('adversarial', this)">2. Adversarial Stress Suite (6 Attacks)</button>
-    <button class="tab-btn" onclick="showTab('fixtures', this)">3. Recorded Mainnet Fixtures</button>
+    <button class="tab-btn" onclick="showTab('fixtures', this)">3. Recorded Fixtures</button>
     <button class="tab-btn" onclick="showTab('compare', this)">4. Positioning &amp; Raw JSON</button>
   </div>
 
@@ -133,8 +140,8 @@
     <table>
       <thead>
         <tr>
-          <th>UID</th><th>Hotkey</th><th>Weight Shift (v1 top / v2 bottom)</th>
-          <th>v1 Weight</th><th>v2 Weight</th><th>Delta</th><th>u16 Emit</th><th>Rank Shift</th>
+          <th>UID</th><th>Hotkey</th><th>Weight Shift (baseline top / candidate bottom)</th>
+          <th>Baseline Weight</th><th>Candidate Weight</th><th>Delta</th><th>u16 Emit</th><th>Rank Shift</th>
         </tr>
       </thead>
       <tbody>
@@ -160,7 +167,7 @@
 
   <section id="tab-fixtures" class="panel">
     <div class="card-grid">
-      <div class='card'><div class='card-title'>SN1 · Apex</div><div class='kv'><span>Block</span><strong class='mono'>#9,833,943</strong></div><div class='kv'><span>Metagraph</span><strong class='pill pass'>real_finney_mainnet</strong></div><div class='kv'><span>Responses</span><strong class='pill warn'>synthetic_deterministic</strong></div><div class='kv'><span>UIDs / Active / Validators</span><strong class='mono'>256 / 9 / 10</strong></div><div class='kv'><span>Recorded UTC</span><strong class='mono'>2026-12-30T10:45:48Z</strong></div><div class='kv'><span>SDK / SHA-256</span><strong class='mono'>bt 11.3.18 · a660afda93fd</strong></div></div><div class='card'><div class='card-title'>SN8 · Vanta</div><div class='kv'><span>Block</span><strong class='mono'>#9,833,943</strong></div><div class='kv'><span>Metagraph</span><strong class='pill pass'>real_finney_mainnet</strong></div><div class='kv'><span>Responses</span><strong class='pill warn'>synthetic_deterministic</strong></div><div class='kv'><span>UIDs / Active / Validators</span><strong class='mono'>256 / 11 / 14</strong></div><div class='kv'><span>Recorded UTC</span><strong class='mono'>2026-12-30T10:45:52Z</strong></div><div class='kv'><span>SDK / SHA-256</span><strong class='mono'>bt 11.3.18 · e7b5b87cbfb1</strong></div></div>
+      <div class='card'><div class='card-title'>SN1 · Apex</div><div class='kv'><span>Block</span><strong class='mono'>#9,833,943</strong></div><div class='kv'><span>Metagraph</span><strong class='pill pass'>real_finney_mainnet</strong></div><div class='kv'><span>Responses</span><strong class='pill warn'>synthetic_deterministic</strong></div><div class='kv'><span>UIDs / Active / Validators</span><strong class='mono'>256 / 9 / 10</strong></div><div class='kv'><span>Recorded UTC</span><strong class='mono'>2026-12-30T10:45:48Z</strong></div><div class='kv'><span>SDK / SHA-256</span><strong class='mono'>bt 11.3.18 · a660afda93fd</strong></div></div><div class='card'><div class='card-title'>SN8 · Vanta</div><div class='kv'><span>Block</span><strong class='mono'>#9,833,943</strong></div><div class='kv'><span>Metagraph</span><strong class='pill pass'>real_finney_mainnet</strong></div><div class='kv'><span>Responses</span><strong class='pill warn'>synthetic_deterministic</strong></div><div class='kv'><span>UIDs / Active / Validators</span><strong class='mono'>256 / 11 / 14</strong></div><div class='kv'><span>Recorded UTC</span><strong class='mono'>2026-12-30T10:45:52Z</strong></div><div class='kv'><span>SDK / SHA-256</span><strong class='mono'>bt 11.3.18 · e7b5b87cbfb1</strong></div></div><div class='card'><div class='card-title'>SN8 · Vanta</div><div class='kv'><span>Block</span><strong class='mono'>#9,833,943</strong></div><div class='kv'><span>Metagraph</span><strong class='pill pass'>real_finney_mainnet</strong></div><div class='kv'><span>Responses</span><strong class='pill warn'>synthetic_deterministic</strong></div><div class='kv'><span>UIDs / Active / Validators</span><strong class='mono'>256 / 11 / 14</strong></div><div class='kv'><span>Recorded UTC</span><strong class='mono'>2026-12-30T10:45:52Z</strong></div><div class='kv'><span>SDK / SHA-256</span><strong class='mono'>bt 11.3.18 · 9f2865b110d9</strong></div></div>
     </div>
     <div class="card">
       <div class="card-title">Reproduce Locally in 3 Commands (No Wallet, No TAO)</div>
@@ -227,7 +234,7 @@ bt-replay diff --fixture fixtures/sn1_finney_live.json   --baseline examples.sub
     },
     &quot;budget&quot;: {
       &quot;max_l1_distance&quot;: 0.05,
-      &quot;max_uid_delta&quot;: 0.01,
+      &quot;max_uid_delta&quot;: 0.005,
       &quot;min_spearman&quot;: 0.95,
       &quot;max_top_k_churn&quot;: 0.1,
       &quot;top_k&quot;: 10,
@@ -236,7 +243,7 @@ bt-replay diff --fixture fixtures/sn1_finney_live.json   --baseline examples.sub
     &quot;passed&quot;: false,
     &quot;failures&quot;: [
       &quot;L1 drift 0.188873 exceeds budget 0.050000&quot;,
-      &quot;Max UID delta 0.053439 (UID 248) exceeds budget 0.010000&quot;
+      &quot;Max UID delta 0.053439 (UID 248) exceeds budget 0.005000&quot;
     ],
     &quot;per_uid&quot;: [
       {
@@ -461,7 +468,7 @@ bt-replay diff --fixture fixtures/sn1_finney_live.json   --baseline examples.sub
         &quot;baseline_weight&quot;: 0.01909279,
         &quot;candidate_weight&quot;: 0.01705345,
         &quot;delta&quot;: -0.00203934,
-        &quot;abs_delta&quot;: 0.0020</pre>
+        &quot;abs_delta&quot;: 0.002</pre>
     </div>
   </section>
 

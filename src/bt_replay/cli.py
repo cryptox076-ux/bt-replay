@@ -1,4 +1,4 @@
-"""Command-line interface for bt-replay: record, run, diff, fuzz, report, verify."""
+"""Command-line interface for bt-replay: record, import-jsonl, run, diff, fuzz, report, verify."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 
 from bt_replay.adversarial import run_adversarial_suite
 from bt_replay.diff import DriftBudget, compare_runs
+from bt_replay.jsonl_import import SOURCES, import_jsonl, parse_mapping, write_imported_fixture
 from bt_replay.recorder import record_live_fixture
 from bt_replay.report import generate_html_report
 from bt_replay.runner import ReplayRunner, RunResult, ScoringFn
@@ -178,6 +179,28 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_import_jsonl(args: argparse.Namespace) -> int:
+    try:
+        fixture = import_jsonl(
+            args.log,
+            args.base_fixture,
+            mapping=parse_mapping(args.map),
+            source=args.source,
+            allow_nonfinite=args.allow_nonfinite,
+            fixture_id=args.fixture_id,
+        )
+        out = write_imported_fixture(fixture, args.output, protected=(args.log, args.base_fixture))
+    except (OSError, ValueError) as exc:
+        print(f"bt-replay import-jsonl: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"Imported {len(fixture.responses)} JSONL responses -> {out} "
+        f"(fixture='{fixture.fixture_id}', source={fixture.provenance.responses_source}, "
+        f"sha256={fixture.sha256[:12]}...)"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="bt-replay",
@@ -193,6 +216,19 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--fixture-id", default=None)
     rec.add_argument("-o", "--output", required=True)
     rec.set_defaults(func=_cmd_record)
+
+    imp = sub.add_parser("import-jsonl", help="Convert a validator JSONL query log into a checksummed replay fixture.")
+    imp.add_argument("--log", required=True, help="UTF-8 JSON Lines file, one response per line")
+    imp.add_argument("--base-fixture", required=True, help="Existing fixture providing the metagraph snapshot")
+    imp.add_argument("--map", action="append", default=[], metavar="FIELD=PATH",
+                     help="Read a fixture field from a different (possibly dotted) log path; repeatable")
+    imp.add_argument("--source", choices=SOURCES, default="imported_jsonl",
+                     help="Declare whether responses were captured from a validator or are synthetic")
+    imp.add_argument("--allow-nonfinite", action="store_true",
+                     help="Retain NaN/Inf quality and latency values for fault testing")
+    imp.add_argument("--fixture-id", default=None)
+    imp.add_argument("-o", "--output", required=True)
+    imp.set_defaults(func=_cmd_import_jsonl)
 
     ver = sub.add_parser("verify", help="Verify fixture schema version and SHA-256 integrity.")
     ver.add_argument("fixture")

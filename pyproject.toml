@@ -31,9 +31,13 @@ dependencies = [
 bittensor = [
     "bittensor>=11.0.0,<12.0.0",
 ]
+examples = [
+    "numpy>=1.24",
+]
 dev = [
     "pytest>=7.4",
     "bittensor>=11.0.0,<12.0.0",
+    "numpy>=1.24",
 ]
 
 [project.scripts]

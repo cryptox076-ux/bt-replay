@@ -1,0 +1,104 @@
+name: bt-replay drift gate
+description: Verify a bt-replay fixture and fail CI when validator scoring drifts or fails adversarial checks.
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  fixture:
+    description: Path to the SHA-256 checksummed replay fixture.
+    required: true
+  baseline:
+    description: Saved baseline run JSON or module.path:function.
+    required: true
+  candidate:
+    description: Candidate scoring function as module.path:function, or a saved run JSON.
+    required: true
+  max-l1:
+    description: Maximum allowed L1 distance between weight vectors.
+    default: "0.05"
+  max-uid-delta:
+    description: Maximum allowed weight change for any single UID.
+    default: "0.02"
+  min-spearman:
+    description: Minimum allowed Spearman rank correlation.
+    default: "0.95"
+  max-top-k-churn:
+    description: Maximum allowed top-K turnover.
+    default: "0.10"
+  top-k:
+    description: Number of top UIDs used for turnover.
+    default: "10"
+  fuzz:
+    description: Also run the six adversarial checks against the candidate (module.path:function only).
+    default: "false"
+  report:
+    description: Generate an HTML report (requires both baseline and candidate to be module.path:function).
+    default: "false"
+  output-dir:
+    description: Directory for diff.json, fuzz.json and report.html.
+    default: bt-replay-artifacts
+  upload-artifacts:
+    description: Upload the output directory as a workflow artifact, including when a gate fails.
+    default: "true"
+  artifact-name:
+    description: Name of the uploaded artifact. Use distinct names when running several gates in one job.
+    default: bt-replay-report
+  install:
+    description: Install bt-replay from this action into the current Python environment.
+    default: "true"
+  extras:
+    description: Optional bt-replay extras to install, for example examples or bittensor.
+    default: ""
+  working-directory:
+    description: Directory in which to run the checks.
+    default: "."
+outputs:
+  result:
+    description: pass or fail.
+    value: ${{ steps.gate.outputs.result }}
+  output-dir:
+    description: Directory containing the generated files.
+    value: ${{ inputs.output-dir }}
+runs:
+  using: composite
+  steps:
+    - name: Install bt-replay
+      if: ${{ inputs.install == 'true' }}
+      shell: bash
+      env:
+        BT_EXTRAS: ${{ inputs.extras }}
+      run: |
+        set -euo pipefail
+        if [ -n "$BT_EXTRAS" ]; then
+          python -m pip install "$GITHUB_ACTION_PATH[$BT_EXTRAS]"
+        else
+          python -m pip install "$GITHUB_ACTION_PATH"
+        fi
+
+    - name: Run bt-replay checks
+      id: gate
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BT_FIXTURE: ${{ inputs.fixture }}
+        BT_BASELINE: ${{ inputs.baseline }}
+        BT_CANDIDATE: ${{ inputs.candidate }}
+        BT_MAX_L1: ${{ inputs.max-l1 }}
+        BT_MAX_UID_DELTA: ${{ inputs.max-uid-delta }}
+        BT_MIN_SPEARMAN: ${{ inputs.min-spearman }}
+        BT_MAX_TOP_K_CHURN: ${{ inputs.max-top-k-churn }}
+        BT_TOP_K: ${{ inputs.top-k }}
+        BT_FUZZ: ${{ inputs.fuzz }}
+        BT_REPORT: ${{ inputs.report }}
+        BT_OUTPUT_DIR: ${{ inputs.output-dir }}
+      run: |
+        set -uo pipefail
+        bash "$GITHUB_ACTION_PATH/scripts/action_gate.sh"
+
+    - name: Upload bt-replay artifacts
+      if: ${{ !cancelled() && inputs.upload-artifacts == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.working-directory }}/${{ inputs.output-dir }}/
+        if-no-files-found: ignore

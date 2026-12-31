@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>bt-replay · Deterministic Validator Scoring Regression Report</title>
+<style>
+  :root {
+    --bg: #0b0f17; --surface: #121826; --surface-2: #182133; --border: #253149;
+    --text: #e6edf7; --muted: #8ea0bc; --accent: #38bdf8; --accent-2: #a78bfa;
+    --pass: #22c55e; --fail: #ef4444; --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px; }
+  h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); max-width: 720px; font-size: 14px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+  .pill.pass { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.35); }
+  .pill.fail { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.35); }
+  .pill.warn { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.35); }
+  .pill.info { background: rgba(56,189,248,0.14); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.35); }
+  .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi .val { font-size: 24px; font-weight: 700; margin: 4px 0 2px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .kpi .hint { font-size: 12px; color: var(--muted); }
+  .alert { border-radius: 10px; padding: 14px 16px; margin-bottom: 22px; font-size: 13px; }
+  .fail-box { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35); color: #fecaca; }
+  .fail-box ul { margin: 8px 0 0 18px; padding: 0; }
+  .honesty { background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.28); color: #cfe8ff; }
+  .tabs { display: flex; gap: 8px; margin: 18px 0 16px; flex-wrap: wrap; }
+  .tab-btn { background: var(--surface); color: var(--muted); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .tab-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card-title { font-weight: 700; margin-bottom: 10px; font-size: 15px; }
+  .kv { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; gap: 12px; }
+  .kv:last-child { border-bottom: none; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--surface-2); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  tr:last-child td { border-bottom: none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .mt4 { margin-top: 4px; }
+  .bar-stack { width: 180px; display: flex; flex-direction: column; gap: 4px; }
+  .bar-track { height: 7px; background: #0f1623; border-radius: 4px; overflow: hidden; }
+  .bar { display: block; height: 100%; border-radius: 4px; }
+  .bar.base { background: var(--accent); }
+  .bar.cand { background: var(--accent-2); }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+  .delta-pos { color: #4ade80; }
+  .delta-neg { color: #f87171; }
+  .delta-flat { color: var(--muted); }
+  pre { background: #090d14; border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-x: auto; font-size: 12px; color: #cbd5e1; }
+  footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>bt-replay <span class="muted" style="font-weight:400;font-size:18px;">v0.1.0</span></h1>
+      <div class="sub">
+        Deterministic record/replay regression testing &amp; CI drift gating for Bittensor v11 subnet validator scoring functions.
+        Read-only live Finney metagraph fixtures · zero wallet · zero TAO · pytest-native.
+      </div>
+    </div>
+    <div class="badges">
+      <span class='pill pass'>CI GATE: PASS</span>
+      <span class="pill info">SN8 · Block #9,833,943</span>
+      <span class="pill pass">Candidate Adversarial: 6/6</span>
+    </div>
+  </header>
+
+  <div class="alert honesty"><a href="index.html">← Back to the main report</a><br><strong>Worked example:</strong> scoring functions from <a href="https://github.com/taoshidev/time-series-prediction-subnet/blob/5660ff464526daaf2fe2d63e6d0a5ad1416071f5/vali_objects/scoring/scoring.py">taoshidev/time-series-prediction-subnet @ 5660ff4</a> (MIT), the historical 2024 SN8 implementation. This is not the current Vanta incentive mechanism. The metagraph is real; the prediction log is synthetic. Upstream historical code aggregates one round here; its persistent historical weighting is omitted.</div>
+
+  <div class="alert honesty">
+    <strong>Data Provenance Transparency:</strong>
+    Primary fixture: metagraph source <code>real_finney_mainnet</code>
+    (network <code>finney</code>, 256 UIDs,
+    recorded 2026-12-30T10:45:52Z, Bittensor SDK
+    <code>11.3.18</code>).
+    Miner query-response payloads: <code>synthetic_deterministic</code>.
+    Miner responses imported from JSONL (30 records, log SHA-256 aa5c2f3b067569bb2ccf263bba81eaa908a762a65af5188f7aa12f2b8a038aeb); source declared by importer: synthetic_deterministic. Metagraph and its recording time are retained from fixture sn8_finney_blk9833943 (SHA-256 e7b5b87cbfb107130e9bdf30cec248053e8ad127b4bbf6ba0872813072073d96).
+    Adversarial tests generate additional <code>adversarial_perturbed</code> responses.
+  </div>
+
+  <div class="grid-kpi">
+    <div class="kpi">
+      <div class="label">L1 Weight Drift</div>
+      <div class="val">0.0000</div>
+      <div class="hint">Budget ≤ 0.0500</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Max Single-UID Delta</div>
+      <div class="val">0.0000</div>
+      <div class="hint">UID None · Budget ≤ 0.0200</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Spearman Rank ρ</div>
+      <div class="val">1.0000</div>
+      <div class="hint">Kendall τ=1.0000 · Budget ≥ 0.95</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Top-10 Churn</div>
+      <div class="val">0.0%</div>
+      <div class="hint">10/10 overlap · Budget ≤ 10%</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Adversarial Scorecard</div>
+      <div class="val">4/6 → 6/6</div>
+      <div class="hint">baseline vs candidate</div>
+    </div>
+  </div>
+
+  
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('drift', this)">1. Scoring Drift Diff (baseline vs candidate)</button>
+    <button class="tab-btn" onclick="showTab('adversarial', this)">2. Adversarial Stress Suite (6 Attacks)</button>
+    <button class="tab-btn" onclick="showTab('fixtures', this)">3. Recorded Fixtures</button>
+    <button class="tab-btn" onclick="showTab('compare', this)">4. Positioning &amp; Raw JSON</button>
+  </div>
+
+  <section id="tab-drift" class="panel active">
+    <div class="legend">
+      <span><span class="dot" style="background:var(--accent)"></span>Baseline: <code>Taoshidev historical SN8 scoring</code></span>
+      <span><span class="dot" style="background:var(--accent-2)"></span>Candidate: <code>Same scoring + example input guards</code></span>
+      <span>Showing top 20 UIDs by absolute weight delta (out of 26 scored UIDs)</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>UID</th><th>Hotkey</th><th>Weight Shift (baseline top / candidate bottom)</th>
+          <th>Baseline Weight</th><th>Candidate Weight</th><th>Delta</th><th>u16 Emit</th><th>Rank Shift</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class='mono'>UID 1</td><td class='mono muted'>5FeNwZ...UZmo</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:35.1%'></span></div><div class='bar-track'><span class='bar cand' style='width:35.1%'></span></div></div></td><td class='mono'>0.02540</td><td class='mono'>0.02540</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>23023 → 23023</td><td class='mono'>#18 → #18</td></tr><tr><td class='mono'>UID 2</td><td class='mono muted'>5HHAM1...sgUe</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:67.9%'></span></div><div class='bar-track'><span class='bar cand' style='width:67.9%'></span></div></div></td><td class='mono'>0.04910</td><td class='mono'>0.04910</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>44506 → 44506</td><td class='mono'>#10 → #10</td></tr><tr><td class='mono'>UID 9</td><td class='mono muted'>5DWnV8...BVMg</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:23.1%'></span></div><div class='bar-track'><span class='bar cand' style='width:23.1%'></span></div></div></td><td class='mono'>0.01670</td><td class='mono'>0.01670</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>15137 → 15137</td><td class='mono'>#22 → #22</td></tr><tr><td class='mono'>UID 12</td><td class='mono muted'>5DWjXZ...v56K</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:23.2%'></span></div><div class='bar-track'><span class='bar cand' style='width:23.2%'></span></div></div></td><td class='mono'>0.01680</td><td class='mono'>0.01680</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>15228 → 15228</td><td class='mono'>#21 → #21</td></tr><tr><td class='mono'>UID 18</td><td class='mono muted'>5DPGFC...k9fb</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:96.4%'></span></div><div class='bar-track'><span class='bar cand' style='width:96.4%'></span></div></div></td><td class='mono'>0.06971</td><td class='mono'>0.06971</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>63178 → 63178</td><td class='mono'>#2 → #2</td></tr><tr><td class='mono'>UID 19</td><td class='mono muted'>5Fnfoo...mGRb</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:59.6%'></span></div><div class='bar-track'><span class='bar cand' style='width:59.6%'></span></div></div></td><td class='mono'>0.04310</td><td class='mono'>0.04310</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>39067 → 39067</td><td class='mono'>#11 → #11</td></tr><tr><td class='mono'>UID 27</td><td class='mono muted'>5ERpqq...FvcT</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:16.9%'></span></div><div class='bar-track'><span class='bar cand' style='width:16.9%'></span></div></div></td><td class='mono'>0.01220</td><td class='mono'>0.01220</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>11058 → 11058</td><td class='mono'>#23 → #23</td></tr><tr><td class='mono'>UID 31</td><td class='mono muted'>5E2LP6...eZ5u</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:6.9%'></span></div><div class='bar-track'><span class='bar cand' style='width:6.9%'></span></div></div></td><td class='mono'>0.00500</td><td class='mono'>0.00500</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>4532 → 4532</td><td class='mono'>#26 → #26</td></tr><tr><td class='mono'>UID 34</td><td class='mono muted'>5DRSM7...4qGi</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:92.8%'></span></div><div class='bar-track'><span class='bar cand' style='width:92.8%'></span></div></div></td><td class='mono'>0.06711</td><td class='mono'>0.06711</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>60822 → 60822</td><td class='mono'>#3 → #3</td></tr><tr><td class='mono'>UID 65</td><td class='mono muted'>5EU1DY...Yfov</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:58.4%'></span></div><div class='bar-track'><span class='bar cand' style='width:58.4%'></span></div></div></td><td class='mono'>0.04220</td><td class='mono'>0.04220</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>38251 → 38251</td><td class='mono'>#12 → #12</td></tr><tr><td class='mono'>UID 68</td><td class='mono muted'>5CPtnt...J6C3</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:56.7%'></span></div><div class='bar-track'><span class='bar cand' style='width:56.7%'></span></div></div></td><td class='mono'>0.04100</td><td class='mono'>0.04100</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>37164 → 37164</td><td class='mono'>#13 → #13</td></tr><tr><td class='mono'>UID 87</td><td class='mono muted'>5Cw78h...vRKi</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:88.4%'></span></div><div class='bar-track'><span class='bar cand' style='width:88.4%'></span></div></div></td><td class='mono'>0.06391</td><td class='mono'>0.06391</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>57921 → 57921</td><td class='mono'>#4 → #4</td></tr><tr><td class='mono'>UID 96</td><td class='mono muted'>5F7cTN...LKo8</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:16.3%'></span></div><div class='bar-track'><span class='bar cand' style='width:16.3%'></span></div></div></td><td class='mono'>0.01180</td><td class='mono'>0.01180</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>10696 → 10696</td><td class='mono'>#24 → #24</td></tr><tr><td class='mono'>UID 98</td><td class='mono muted'>5HgpiE...aqHD</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:83.7%'></span></div><div class='bar-track'><span class='bar cand' style='width:83.7%'></span></div></div></td><td class='mono'>0.06051</td><td class='mono'>0.06051</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>54839 → 54839</td><td class='mono'>#5 → #5</td></tr><tr><td class='mono'>UID 101</td><td class='mono muted'>5ChvVn...wRaw</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:81.6%'></span></div><div class='bar-track'><span class='bar cand' style='width:81.6%'></span></div></div></td><td class='mono'>0.05901</td><td class='mono'>0.05901</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>53479 → 53479</td><td class='mono'>#7 → #7</td></tr><tr><td class='mono'>UID 108</td><td class='mono muted'>5GYP9z...PR4U</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:51.7%'></span></div><div class='bar-track'><span class='bar cand' style='width:51.7%'></span></div></div></td><td class='mono'>0.03740</td><td class='mono'>0.03740</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>33901 → 33901</td><td class='mono'>#14 → #14</td></tr><tr><td class='mono'>UID 111</td><td class='mono muted'>5FLoWC...Rv8m</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:10.0%'></span></div><div class='bar-track'><span class='bar cand' style='width:10.0%'></span></div></div></td><td class='mono'>0.00720</td><td class='mono'>0.00720</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>6526 → 6526</td><td class='mono'>#25 → #25</td></tr><tr><td class='mono'>UID 117</td><td class='mono muted'>5EPeU7...jp85</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:100.0%'></span></div><div class='bar-track'><span class='bar cand' style='width:100.0%'></span></div></div></td><td class='mono'>0.07231</td><td class='mono'>0.07231</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>65535 → 65535</td><td class='mono'>#1 → #1</td></tr><tr><td class='mono'>UID 150</td><td class='mono muted'>5G9tnx...m9WU</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:42.6%'></span></div><div class='bar-track'><span class='bar cand' style='width:42.6%'></span></div></div></td><td class='mono'>0.03080</td><td class='mono'>0.03080</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>27918 → 27918</td><td class='mono'>#16 → #16</td></tr><tr><td class='mono'>UID 156</td><td class='mono muted'>5GsVYA...T2RV</td><td><div class='bar-stack'><div class='bar-track'><span class='bar base' style='width:82.2%'></span></div><div class='bar-track'><span class='bar cand' style='width:82.2%'></span></div></div></td><td class='mono'>0.05941</td><td class='mono'>0.05941</td><td class='mono delta-flat'>0.00000</td><td class='mono muted'>53842 → 53842</td><td class='mono'>#6 → #6</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="tab-adversarial" class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>Scenario</th><th>Attack / Edge Case</th>
+          <th>Baseline (Taoshidev historical SN8 scoring)</th>
+          <th>Candidate (Same scoring + example input guards)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>duplicate_responses</strong><div class='muted small'>Sybil / Collusion</div></td><td class='small'>5 miners submit byte-identical copy-pasted payloads with inflated quality=0.99.</td><td><span class='pill fail'>FAIL</span><div class='small muted mt4'>Duplicate copy-paste miners captured 0.3471 total weight (limit 0.0500).</div></td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0977</div></td></tr><tr><td><strong>stale_responses</strong><div class='muted small'>Freshness / Replay</div></td><td class='small'>4 miners return cached responses lagged 500 blocks behind current metagraph height.</td><td><span class='pill fail'>FAIL</span><div class='small muted mt4'>Stale miners (500 blocks behind) captured 0.2730 total weight (limit 0.0200).</div></td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0832</div></td></tr><tr><td><strong>nan_inf_scores</strong><div class='muted small'>Numeric Poisoning</div></td><td class='small'>Miners trigger NaN, +Inf, -Inf, and negative metric values in scoring inputs.</td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0832</div></td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0832</div></td></tr><tr><td><strong>oversized_payloads</strong><div class='muted small'>Resource Abuse / DoS</div></td><td class='small'>3 miners return 12 MB oversized payloads claiming high quality.</td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0808</div></td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0808</div></td></tr><tr><td><strong>outlier_domination</strong><div class='muted small'>Weight Concentration</div></td><td class='small'>Single miner scores 1e9 to attempt 100% weight capture and u16 starvation of peers.</td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0723</div></td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0723</div></td></tr><tr><td><strong>all_failed_responses</strong><div class='muted small'>Availability Collapse</div></td><td class='small'>All queried miners return HTTP 503 / empty responses; scoring must not crash or emit NaN.</td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0000</div></td><td><span class='pill pass'>PASS</span><div class='small muted mt4'>max_w=0.0000</div></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="tab-fixtures" class="panel">
+    <div class="card-grid">
+      <div class='card'><div class='card-title'>SN8 · Vanta</div><div class='kv'><span>Block</span><strong class='mono'>#9,833,943</strong></div><div class='kv'><span>Metagraph</span><strong class='pill pass'>real_finney_mainnet</strong></div><div class='kv'><span>Responses</span><strong class='pill warn'>synthetic_deterministic</strong></div><div class='kv'><span>UIDs / Active / Validators</span><strong class='mono'>256 / 11 / 14</strong></div><div class='kv'><span>Recorded UTC</span><strong class='mono'>2026-12-30T10:45:52Z</strong></div><div class='kv'><span>SDK / SHA-256</span><strong class='mono'>bt 11.3.18 · 9f2865b110d9</strong></div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Reproduce Locally in 3 Commands (No Wallet, No TAO)</div>
+      <pre>pip install -e ".[bittensor]"
+pytest -v
+bt-replay diff --fixture fixtures/sn1_finney_live.json   --baseline examples.subnet_validator.scoring_v1:score_miners   --candidate examples.subnet_validator.scoring_v2:score_miners</pre>
+    </div>
+  </section>
+
+  <section id="tab-compare" class="panel">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">How bt-replay Differs from Other Bittensor Developer Tools</div>
+      <table>
+        <thead>
+          <tr><th>Tool Category</th><th>Primary Focus</th><th>How bt-replay Complements It</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Chain Simulators</strong> (e.g. <code>simnet</code>, localnet Docker)</td>
+            <td>Simulate Subtensor runtime, stake, extrinsics, and epochs.</td>
+            <td><code>bt-replay</code> tests the <em>off-chain Python validator scoring logic</em> before <code>set_weights</code> is ever called, with pytest drift assertions &amp; adversarial miner payloads.</td>
+          </tr>
+          <tr>
+            <td><strong>Yuma Consensus Replayers</strong> (e.g. <code>metagraph-replay-lab</code>, <code>yumalens</code>)</td>
+            <td>Recompute on-chain Yuma consensus, clipping, bonds, and TAO emissions.</td>
+            <td><code>bt-replay</code> exports normalized + u16 weight vectors per scoring version so teams can gate validator code PRs in CI before feeding weights into Yuma simulators.</td>
+          </tr>
+          <tr>
+            <td><strong>Monitoring Dashboards</strong> (e.g. <code>taopulse</code>, <code>prunewatch</code>)</td>
+            <td>Observe live subnet health and deregistration risk after deployment.</td>
+            <td><code>bt-replay</code> catches silent weight drift, NaN crashes, and Sybil exploits <em>pre-merge in GitHub Actions</em>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">Embedded Machine-Readable Report JSON</div>
+      <pre id="raw-json">{
+  &quot;fixture_id&quot;: &quot;sn8_blk9833943_jsonl_predictions&quot;,
+  &quot;netuid&quot;: 8,
+  &quot;block&quot;: 9833943,
+  &quot;drift&quot;: {
+    &quot;fixture_id&quot;: &quot;sn8_blk9833943_jsonl_predictions&quot;,
+    &quot;baseline_label&quot;: &quot;Taoshidev historical SN8 scoring&quot;,
+    &quot;candidate_label&quot;: &quot;Same scoring + example input guards&quot;,
+    &quot;metrics&quot;: {
+      &quot;l1_distance&quot;: 0.0,
+      &quot;l2_distance&quot;: 0.0,
+      &quot;max_uid_delta&quot;: 0.0,
+      &quot;max_uid_delta_uid&quot;: null,
+      &quot;cosine_similarity&quot;: 1.0,
+      &quot;spearman_rho&quot;: 1.0,
+      &quot;kendall_tau&quot;: 1.0,
+      &quot;top_k&quot;: 10,
+      &quot;top_k_overlap&quot;: 10,
+      &quot;top_k_churn&quot;: 0.0,
+      &quot;baseline_gini&quot;: 0.30316493,
+      &quot;candidate_gini&quot;: 0.30316493,
+      &quot;gini_delta&quot;: 0.0,
+      &quot;max_u16_delta&quot;: 0,
+      &quot;uids_compared&quot;: 26,
+      &quot;uids_added&quot;: 0,
+      &quot;uids_removed&quot;: 0
+    },
+    &quot;budget&quot;: {
+      &quot;max_l1_distance&quot;: 0.05,
+      &quot;max_uid_delta&quot;: 0.02,
+      &quot;min_spearman&quot;: 0.95,
+      &quot;max_top_k_churn&quot;: 0.1,
+      &quot;top_k&quot;: 10,
+      &quot;require_valid_weights&quot;: true
+    },
+    &quot;passed&quot;: true,
+    &quot;failures&quot;: [],
+    &quot;per_uid&quot;: [
+      {
+        &quot;uid&quot;: 1,
+        &quot;hotkey&quot;: &quot;5FeNwZ5oAqcJMitNqGx71vxGRWJhsdTqxFGVwPRfg8h2UZmo&quot;,
+        &quot;baseline_weight&quot;: 0.02540254,
+        &quot;candidate_weight&quot;: 0.02540254,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 23023,
+        &quot;candidate_u16&quot;: 23023,
+        &quot;baseline_rank&quot;: 18,
+        &quot;candidate_rank&quot;: 18
+      },
+      {
+        &quot;uid&quot;: 2,
+        &quot;hotkey&quot;: &quot;5HHAM1jGe2Fmeem1FJU1T8YtmaEppsYw7fUf5oNzu96UsgUe&quot;,
+        &quot;baseline_weight&quot;: 0.04910491,
+        &quot;candidate_weight&quot;: 0.04910491,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 44506,
+        &quot;candidate_u16&quot;: 44506,
+        &quot;baseline_rank&quot;: 10,
+        &quot;candidate_rank&quot;: 10
+      },
+      {
+        &quot;uid&quot;: 9,
+        &quot;hotkey&quot;: &quot;5DWnV8Z4E75DRK5JYzkW1GZW3KQjZLxM76EQSbb2WkwTBVMg&quot;,
+        &quot;baseline_weight&quot;: 0.01670167,
+        &quot;candidate_weight&quot;: 0.01670167,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 15137,
+        &quot;candidate_u16&quot;: 15137,
+        &quot;baseline_rank&quot;: 22,
+        &quot;candidate_rank&quot;: 22
+      },
+      {
+        &quot;uid&quot;: 12,
+        &quot;hotkey&quot;: &quot;5DWjXZcmPcwg4SpBmG3UeTpZXVP3SgP7fP6MKeWCQZMLv56K&quot;,
+        &quot;baseline_weight&quot;: 0.01680168,
+        &quot;candidate_weight&quot;: 0.01680168,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 15228,
+        &quot;candidate_u16&quot;: 15228,
+        &quot;baseline_rank&quot;: 21,
+        &quot;candidate_rank&quot;: 21
+      },
+      {
+        &quot;uid&quot;: 18,
+        &quot;hotkey&quot;: &quot;5DPGFCUTFnfsN7JFeYLyCccVQZZ251HDaDyNcxSmPRSnk9fb&quot;,
+        &quot;baseline_weight&quot;: 0.06970697,
+        &quot;candidate_weight&quot;: 0.06970697,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 63178,
+        &quot;candidate_u16&quot;: 63178,
+        &quot;baseline_rank&quot;: 2,
+        &quot;candidate_rank&quot;: 2
+      },
+      {
+        &quot;uid&quot;: 19,
+        &quot;hotkey&quot;: &quot;5Fnfoojj37rHHWUTZ7yhtwEggxvm7nNkg4E32SQdAxBfmGRb&quot;,
+        &quot;baseline_weight&quot;: 0.04310431,
+        &quot;candidate_weight&quot;: 0.04310431,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 39067,
+        &quot;candidate_u16&quot;: 39067,
+        &quot;baseline_rank&quot;: 11,
+        &quot;candidate_rank&quot;: 11
+      },
+      {
+        &quot;uid&quot;: 27,
+        &quot;hotkey&quot;: &quot;5ERpqqkLYMZ3oRWbpnZKvhPNTc2XbB99XcgXEKKHHGxoFvcT&quot;,
+        &quot;baseline_weight&quot;: 0.01220122,
+        &quot;candidate_weight&quot;: 0.01220122,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 11058,
+        &quot;candidate_u16&quot;: 11058,
+        &quot;baseline_rank&quot;: 23,
+        &quot;candidate_rank&quot;: 23
+      },
+      {
+        &quot;uid&quot;: 31,
+        &quot;hotkey&quot;: &quot;5E2LP6EnZ54m3wS8s1yPvD5c3xo71kQroBw7aUVK32TKeZ5u&quot;,
+        &quot;baseline_weight&quot;: 0.0050005,
+        &quot;candidate_weight&quot;: 0.0050005,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 4532,
+        &quot;candidate_u16&quot;: 4532,
+        &quot;baseline_rank&quot;: 26,
+        &quot;candidate_rank&quot;: 26
+      },
+      {
+        &quot;uid&quot;: 34,
+        &quot;hotkey&quot;: &quot;5DRSM7FqCoMKBk5gv2NeMozyTicSCo8BAupxMa7vT5zu4qGi&quot;,
+        &quot;baseline_weight&quot;: 0.06710671,
+        &quot;candidate_weight&quot;: 0.06710671,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 60822,
+        &quot;candidate_u16&quot;: 60822,
+        &quot;baseline_rank&quot;: 3,
+        &quot;candidate_rank&quot;: 3
+      },
+      {
+        &quot;uid&quot;: 65,
+        &quot;hotkey&quot;: &quot;5EU1DYiKdmt1FtCjdhMHwEiynBg6wEpT8S73nJFgnZCzYfov&quot;,
+        &quot;baseline_weight&quot;: 0.04220422,
+        &quot;candidate_weight&quot;: 0.04220422,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 38251,
+        &quot;candidate_u16&quot;: 38251,
+        &quot;baseline_rank&quot;: 12,
+        &quot;candidate_rank&quot;: 12
+      },
+      {
+        &quot;uid&quot;: 68,
+        &quot;hotkey&quot;: &quot;5CPtntJYH6Try6q8P7ijUTYPDpWxEK7476fhvosd3mVCJ6C3&quot;,
+        &quot;baseline_weight&quot;: 0.0410041,
+        &quot;candidate_weight&quot;: 0.0410041,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 37164,
+        &quot;candidate_u16&quot;: 37164,
+        &quot;baseline_rank&quot;: 13,
+        &quot;candidate_rank&quot;: 13
+      },
+      {
+        &quot;uid&quot;: 87,
+        &quot;hotkey&quot;: &quot;5Cw78hoTvN6ewdbpHmRFZdDmdcn9YDV4J2ms8kTamZhivRKi&quot;,
+        &quot;baseline_weight&quot;: 0.06390639,
+        &quot;candidate_weight&quot;: 0.06390639,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 57921,
+        &quot;candidate_u16&quot;: 57921,
+        &quot;baseline_rank&quot;: 4,
+        &quot;candidate_rank&quot;: 4
+      },
+      {
+        &quot;uid&quot;: 96,
+        &quot;hotkey&quot;: &quot;5F7cTN5ywfp7gj4hnSBRVjQcQyCdkPoDq7UuRgmg4X37LKo8&quot;,
+        &quot;baseline_weight&quot;: 0.01180118,
+        &quot;candidate_weight&quot;: 0.01180118,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 10696,
+        &quot;candidate_u16&quot;: 10696,
+        &quot;baseline_rank&quot;: 24,
+        &quot;candidate_rank&quot;: 24
+      },
+      {
+        &quot;uid&quot;: 98,
+        &quot;hotkey&quot;: &quot;5HgpiEr9E2NrmZ5Sr3SH6V2HsHGG9J3T68EP2uRgMh8XaqHD&quot;,
+        &quot;baseline_weight&quot;: 0.06050605,
+        &quot;candidate_weight&quot;: 0.06050605,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 54839,
+        &quot;candidate_u16&quot;: 54839,
+        &quot;baseline_rank&quot;: 5,
+        &quot;candidate_rank&quot;: 5
+      },
+      {
+        &quot;uid&quot;: 101,
+        &quot;hotkey&quot;: &quot;5ChvVnkWEcRhaW5pFNt3w5gq1KnJbTMseHwxba5JD3oGwRaw&quot;,
+        &quot;baseline_weight&quot;: 0.0590059,
+        &quot;candidate_weight&quot;: 0.0590059,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 53479,
+        &quot;candidate_u16&quot;: 53479,
+        &quot;baseline_rank&quot;: 7,
+        &quot;candidate_rank&quot;: 7
+      },
+      {
+        &quot;uid&quot;: 108,
+        &quot;hotkey&quot;: &quot;5GYP9zsvnNZU8gao2kPujRqseiuCAVWBSn8XGzodC25aPR4U&quot;,
+        &quot;baseline_weight&quot;: 0.03740374,
+        &quot;candidate_weight&quot;: 0.03740374,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 33901,
+        &quot;candidate_u16&quot;: 33901,
+        &quot;baseline_rank&quot;: 14,
+        &quot;candidate_rank&quot;: 14
+      },
+      {
+        &quot;uid&quot;: 111,
+        &quot;hotkey&quot;: &quot;5FLoWCDovMPeH3Gv4syQSZ8TuKcMv6N27g8diDU8zJSeRv8m&quot;,
+        &quot;baseline_weight&quot;: 0.00720072,
+        &quot;candidate_weight&quot;: 0.00720072,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 6526,
+        &quot;candidate_u16&quot;: 6526,
+        &quot;baseline_rank&quot;: 25,
+        &quot;candidate_rank&quot;: 25
+      },
+      {
+        &quot;uid&quot;: 117,
+        &quot;hotkey&quot;: &quot;5EPeU7Y8bqokEVf31ZWPZkP3F7Kv1v3ALuhnpp5T5Fvfjp85&quot;,
+        &quot;baseline_weight&quot;: 0.07230723,
+        &quot;candidate_weight&quot;: 0.07230723,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 65535,
+        &quot;candidate_u16&quot;: 65535,
+        &quot;baseline_rank&quot;: 1,
+        &quot;candidate_rank&quot;: 1
+      },
+      {
+        &quot;uid&quot;: 150,
+        &quot;hotkey&quot;: &quot;5G9tnxQ71gNAJiyqtaycNDHJEt2xTb3rAXjQtdjrpZcJm9WU&quot;,
+        &quot;baseline_weight&quot;: 0.03080308,
+        &quot;candidate_weight&quot;: 0.03080308,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 27918,
+        &quot;candidate_u16&quot;: 27918,
+        &quot;baseline_rank&quot;: 16,
+        &quot;candidate_rank&quot;: 16
+      },
+      {
+        &quot;uid&quot;: 156,
+        &quot;hotkey&quot;: &quot;5GsVYAvLjMSbyqsUAgaC1vm8upaQ8qXAfqwW599Ym6sgT2RV&quot;,
+        &quot;baseline_weight&quot;: 0.05940594,
+        &quot;candidate_weight&quot;: 0.05940594,
+        &quot;delta&quot;: 0.0,
+        &quot;abs_delta&quot;: 0.0,
+        &quot;baseline_u16&quot;: 53842,
+        &quot;candidate_</pre>
+    </div>
+  </section>
+
+  <footer>
+    <span>Built for the 2026 Bittensor Global Hackathon · Track 2: Developer Tools &amp; Infrastructure</span>
+    <span>MIT License · <a href="https://github.com/cryptox076-ux/bt-replay">github.com/cryptox076-ux/bt-replay</a></span>
+  </footer>
+</div>
+<script>
+function showTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>

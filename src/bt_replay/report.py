@@ -183,14 +183,19 @@ def generate_html_report(
     <div class="badges">
       {gate_pill}
       <span class="pill info">SN{fixture.metagraph.netuid} · Block #{fixture.metagraph.block:,}</span>
-      <span class="pill pass">Hardened v2 Adversarial: {adv_candidate.passed_count}/{adv_candidate.total_count}</span>
+      <span class="pill {'pass' if adv_candidate.all_passed else 'fail'}">Candidate Adversarial: {adv_candidate.passed_count}/{adv_candidate.total_count}</span>
     </div>
   </header>
 
   <div class="alert honesty">
     <strong>Data Provenance Transparency:</strong>
-    Metagraph snapshots (all {fixture.metagraph.num_uids} UIDs, SS58 hotkeys/coldkeys, stakes, incentives, dividends, validator permits, and block metadata) were recorded read-only from live <strong>Bittensor Finney mainnet</strong> via <code>bittensor { _esc(fixture.provenance.bittensor_sdk_version) }</code> with no wallet and no TAO.
-    Off-chain miner query-response payloads are <strong>deterministically synthesized</strong> (explicitly tagged <code>synthetic_deterministic</code>) and perturbed by the adversarial suite (<code>adversarial_perturbed</code>) for repeatable offline CI testing.
+    Primary fixture: metagraph source <code>{_esc(fixture.provenance.metagraph_source)}</code>
+    (network <code>{_esc(fixture.provenance.network)}</code>, {fixture.metagraph.num_uids} UIDs,
+    recorded {_esc(fixture.provenance.recorded_at_utc)}, Bittensor SDK
+    <code>{_esc(fixture.provenance.bittensor_sdk_version)}</code>).
+    Miner query-response payloads: <code>{_esc(fixture.provenance.responses_source)}</code>.
+    {_esc(fixture.provenance.notes)}
+    Adversarial tests generate additional <code>adversarial_perturbed</code> responses.
   </div>
 
   <div class="grid-kpi">
@@ -217,16 +222,16 @@ def generate_html_report(
     <div class="kpi">
       <div class="label">Adversarial Scorecard</div>
       <div class="val">{adv_baseline.passed_count}/{adv_baseline.total_count} → {adv_candidate.passed_count}/{adv_candidate.total_count}</div>
-      <div class="hint">v1 baseline vs v2 hardened</div>
+      <div class="hint">baseline vs candidate</div>
     </div>
   </div>
 
   {failures_html}
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="showTab('drift', this)">1. Scoring Drift Diff (v1 vs v2)</button>
+    <button class="tab-btn active" onclick="showTab('drift', this)">1. Scoring Drift Diff (baseline vs candidate)</button>
     <button class="tab-btn" onclick="showTab('adversarial', this)">2. Adversarial Stress Suite (6 Attacks)</button>
-    <button class="tab-btn" onclick="showTab('fixtures', this)">3. Recorded Mainnet Fixtures</button>
+    <button class="tab-btn" onclick="showTab('fixtures', this)">3. Recorded Fixtures</button>
     <button class="tab-btn" onclick="showTab('compare', this)">4. Positioning &amp; Raw JSON</button>
   </div>
 
@@ -239,8 +244,8 @@ def generate_html_report(
     <table>
       <thead>
         <tr>
-          <th>UID</th><th>Hotkey</th><th>Weight Shift (v1 top / v2 bottom)</th>
-          <th>v1 Weight</th><th>v2 Weight</th><th>Delta</th><th>u16 Emit</th><th>Rank Shift</th>
+          <th>UID</th><th>Hotkey</th><th>Weight Shift (baseline top / candidate bottom)</th>
+          <th>Baseline Weight</th><th>Candidate Weight</th><th>Delta</th><th>u16 Emit</th><th>Rank Shift</th>
         </tr>
       </thead>
       <tbody>

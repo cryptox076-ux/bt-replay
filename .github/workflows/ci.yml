@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e .
+      - run: pip install -e ".[examples]"
       - run: pytest -v
 
   test-bittensor-v11-and-ci-gates:
@@ -65,3 +65,53 @@ jobs:
             --max-l1 0.05 --max-uid-delta 0.005 \
             -o /tmp/bt-replay-report.html
           test -s /tmp/bt-replay-report.html
+
+  reusable-action:
+    name: Reusable bt-replay Composite Action
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: sn1
+            fixture: fixtures/sn1_finney_live.json
+            baseline: fixtures/sn1_v1_baseline.json
+            candidate: examples.subnet_validator.scoring_v2:score_miners
+            max-l1: "0.22"
+            max-uid-delta: "0.06"
+            report: "false"
+          - name: sn8
+            fixture: fixtures/sn8_jsonl_predictions.json
+            baseline: examples.sn8_taoshi.scoring:score_upstream
+            candidate: examples.sn8_taoshi.scoring:score_guarded
+            max-l1: "0.05"
+            max-uid-delta: "0.02"
+            report: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: gate
+        uses: ./
+        with:
+          fixture: ${{ matrix.fixture }}
+          baseline: ${{ matrix.baseline }}
+          candidate: ${{ matrix.candidate }}
+          max-l1: ${{ matrix.max-l1 }}
+          max-uid-delta: ${{ matrix.max-uid-delta }}
+          extras: examples
+          fuzz: "true"
+          report: ${{ matrix.report }}
+          artifact-name: bt-replay-${{ matrix.name }}
+      - run: test "${{ steps.gate.outputs.result }}" = pass
+
+  core-without-optional-dependencies:
+    name: Core offline tests without optional dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: pytest -v
