@@ -184,6 +184,10 @@ bt_metagraph = fx.metagraph.to_bittensor_metagraph()  # real bittensor.Metagraph
 
 ---
 
+## Pitch
+
+See [docs/PITCH.md](docs/PITCH.md) for a summary of the project, its users and its roadmap.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Vendored third-party code retains its original license; see [examples/sn8_taoshi/upstream/LICENSE](examples/sn8_taoshi/upstream/LICENSE).
