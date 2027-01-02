@@ -1,0 +1,51 @@
+1
+00:00:00,000 --> 00:00:08,000
+Deterministic regression tests for Bittensor validator scoring. This captioned walkthrough shows actual command output; no wallet or TAO is required.
+
+2
+00:00:08,000 --> 00:00:21,000
+Record the public SN1 metagraph in read-only mode. The miner responses attached to this snapshot are deterministic synthetic data.
+
+3
+00:00:21,000 --> 00:00:33,000
+The bundled metagraphs are real Finney snapshots. Each fixture records its provenance and a SHA-256 checksum.
+
+4
+00:00:33,000 --> 00:00:47,000
+The v1 example fails several of the six adversarial cases. This non-zero exit is expected in the demonstration and would fail a CI check.
+
+5
+00:00:47,000 --> 00:00:58,000
+Replay the same six perturbations against v2. The hardened example passes every case.
+
+6
+00:00:58,000 --> 00:01:10,000
+Compare the saved v1 baseline with v2. Under this budget, the difference is accepted.
+
+7
+00:01:10,000 --> 00:01:22,000
+Use tighter thresholds on the same two versions. The drift gate now exits with an error, which stops the CI job.
+
+8
+00:01:22,000 --> 00:01:36,000
+Map a synthetic SN8 prediction log onto the real recorded SN8 metagraph, then run the guarded adapter for historical Taoshidev scoring.
+
+9
+00:01:36,000 --> 00:01:44,000
+Generate a self-contained report comparing both scoring versions under the stricter drift budget.
+
+10
+00:01:44,000 --> 00:01:56,000
+The locally generated report brings drift metrics and adversarial results together for review.
+
+11
+00:01:56,000 --> 00:02:05,000
+Change the identifier of a copied fixture while keeping its original checksum. Verification rejects the modified file.
+
+12
+00:02:05,000 --> 00:02:17,000
+After checking out the subnet repository and setting up Python, use the reusable GitHub Action to enforce the same checks on pull requests.
+
+13
+00:02:17,000 --> 00:02:25,000
+Offline replay, adversarial testing and CI drift gating for your own subnet scoring function.

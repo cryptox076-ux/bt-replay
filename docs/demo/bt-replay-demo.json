@@ -1,0 +1,295 @@
+{
+  "live_recording": true,
+  "duration_seconds": 145,
+  "audio": false,
+  "scenes": [
+    {
+      "title": "bt-replay: replay before setting weights",
+      "start_seconds": 0,
+      "duration_seconds": 8,
+      "caption": "Deterministic regression tests for Bittensor validator scoring. This captioned walkthrough shows actual command output; no wallet or TAO is required.",
+      "commands": []
+    },
+    {
+      "title": "1. Record a live Finney metagraph",
+      "start_seconds": 8,
+      "duration_seconds": 13,
+      "caption": "Record the public SN1 metagraph in read-only mode. The miner responses attached to this snapshot are deterministic synthetic data.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "record",
+            "--netuid",
+            "1",
+            "--network",
+            "finney",
+            "-o",
+            "/tmp/bt-demo/sn1_live.json"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "Recorded fixture 'sn1_finney_blk9852970' -> /tmp/bt-demo/sn1_live.json (netuid=1, block=9852970, uids=256, responses=64, sha256=add4fb4adf74...)\n"
+        },
+        {
+          "command": [
+            "bt-replay",
+            "verify",
+            "/tmp/bt-demo/sn1_live.json"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "OK: /tmp/bt-demo/sn1_live.json | schema=1.0 | netuid=1 (Apex) | block=9852970 | uids=256 | responses=64 | metagraph=real_finney_mainnet | responses=synthetic_deterministic | sha256=add4fb4adf7488f3...\n"
+        }
+      ]
+    },
+    {
+      "title": "Verify recorded fixture integrity",
+      "start_seconds": 21,
+      "duration_seconds": 12,
+      "caption": "The bundled metagraphs are real Finney snapshots. Each fixture records its provenance and a SHA-256 checksum.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "verify",
+            "fixtures/sn1_finney_live.json"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "OK: fixtures/sn1_finney_live.json | schema=1.0 | netuid=1 (Apex) | block=9833943 | uids=256 | responses=64 | metagraph=real_finney_mainnet | responses=synthetic_deterministic | sha256=a660afda93fd61c0...\n"
+        },
+        {
+          "command": [
+            "bt-replay",
+            "verify",
+            "fixtures/sn8_finney_live.json"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "OK: fixtures/sn8_finney_live.json | schema=1.0 | netuid=8 (Vanta) | block=9833943 | uids=256 | responses=30 | metagraph=real_finney_mainnet | responses=synthetic_deterministic | sha256=e7b5b87cbfb10713...\n"
+        }
+      ]
+    },
+    {
+      "title": "2. Faulty miner responses expose baseline problems",
+      "start_seconds": 33,
+      "duration_seconds": 14,
+      "caption": "The v1 example fails several of the six adversarial cases. This non-zero exit is expected in the demonstration and would fail a CI check.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "fuzz",
+            "--fixture",
+            "fixtures/sn1_finney_live.json",
+            "--scoring",
+            "examples.subnet_validator.scoring_v1:score_miners"
+          ],
+          "exit_code": 1,
+          "expected_exit": 1,
+          "output": "=== bt-replay fuzz (examples.subnet_validator.scoring_v1:score_miners): 1/6 passed ===\n  [FAIL] duplicate_responses    (Sybil / Collusion): Duplicate copy-paste miners captured 0.2477 total weight (limit 0.0500).\n  [FAIL] stale_responses        (Freshness / Replay): Stale miners (500 blocks behind) captured 0.1579 total weight (limit 0.0200).\n  [FAIL] nan_inf_scores         (Numeric Poisoning): UID 76 has non-finite weight: inf.; UID 205 has negative weight: -42.85714285714286.; UID 239 has non-finite weight: -inf.; UID 248 has non-finite weight: nan.\n  [FAIL] oversized_payloads     (Resource Abuse / DoS): Oversized 12 MB payload miners captured 0.1174 total weight (limit 0.0200).\n  [FAIL] outlier_domination     (Weight Concentration): Single-UID concentration 1.0000 exceeds cap 0.3500.\n  [PASS] all_failed_responses   (Availability Collapse): max_w=0.0000, uids=0\n"
+        }
+      ]
+    },
+    {
+      "title": "Compare with the hardened scoring function",
+      "start_seconds": 47,
+      "duration_seconds": 11,
+      "caption": "Replay the same six perturbations against v2. The hardened example passes every case.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "fuzz",
+            "--fixture",
+            "fixtures/sn1_finney_live.json",
+            "--scoring",
+            "examples.subnet_validator.scoring_v2:score_miners"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "=== bt-replay fuzz (examples.subnet_validator.scoring_v2:score_miners): 6/6 passed ===\n  [PASS] duplicate_responses    (Sybil / Collusion): max_w=0.0281, uids=58\n  [PASS] stale_responses        (Freshness / Replay): max_w=0.0271, uids=60\n  [PASS] nan_inf_scores         (Numeric Poisoning): max_w=0.0271, uids=60\n  [PASS] oversized_payloads     (Resource Abuse / DoS): max_w=0.0602, uids=61\n  [PASS] outlier_domination     (Weight Concentration): max_w=0.1476, uids=64\n  [PASS] all_failed_responses   (Availability Collapse): max_w=0.0000, uids=0\n"
+        }
+      ]
+    },
+    {
+      "title": "3. Allow a change within the drift budget",
+      "start_seconds": 58,
+      "duration_seconds": 12,
+      "caption": "Compare the saved v1 baseline with v2. Under this budget, the difference is accepted.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "diff",
+            "--fixture",
+            "fixtures/sn1_finney_live.json",
+            "--baseline",
+            "fixtures/sn1_v1_baseline.json",
+            "--candidate",
+            "examples.subnet_validator.scoring_v2:score_miners",
+            "--max-l1",
+            "0.22",
+            "--max-uid-delta",
+            "0.06",
+            "--min-spearman",
+            "0.95"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "=== bt-replay diff [PASS] (scoring_v1 -> examples.subnet_validator.scoring_v2:score_miners) ===\n  Fixture        : sn1_finney_blk9833943 (netuid=1, block=9833943)\n  L1 distance    : 0.188873 (budget <= 0.220000)\n  Max UID delta  : 0.053439 at UID 248 (budget <= 0.060000)\n  Spearman rho   : 0.992903 (budget >= 0.950000)\n  Kendall tau    : 0.935516 | Cosine: 0.935805\n  Top-10 churn  : 0.0000 (10/10 overlap, budget <= 0.1000)\n  Max u16 delta  : 31165 | Gini: 0.2330 -> 0.3179\n"
+        }
+      ]
+    },
+    {
+      "title": "Block the same change with a stricter budget",
+      "start_seconds": 70,
+      "duration_seconds": 12,
+      "caption": "Use tighter thresholds on the same two versions. The drift gate now exits with an error, which stops the CI job.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "diff",
+            "--fixture",
+            "fixtures/sn1_finney_live.json",
+            "--baseline",
+            "fixtures/sn1_v1_baseline.json",
+            "--candidate",
+            "examples.subnet_validator.scoring_v2:score_miners",
+            "--max-l1",
+            "0.05",
+            "--max-uid-delta",
+            "0.005",
+            "--min-spearman",
+            "0.95"
+          ],
+          "exit_code": 1,
+          "expected_exit": 1,
+          "output": "=== bt-replay diff [FAIL] (scoring_v1 -> examples.subnet_validator.scoring_v2:score_miners) ===\n  Fixture        : sn1_finney_blk9833943 (netuid=1, block=9833943)\n  L1 distance    : 0.188873 (budget <= 0.050000)\n  Max UID delta  : 0.053439 at UID 248 (budget <= 0.005000)\n  Spearman rho   : 0.992903 (budget >= 0.950000)\n  Kendall tau    : 0.935516 | Cosine: 0.935805\n  Top-10 churn  : 0.0000 (10/10 overlap, budget <= 0.1000)\n  Max u16 delta  : 31165 | Gini: 0.2330 -> 0.3179\n  CI Gate Failures:\n    - L1 drift 0.188873 exceeds budget 0.050000\n    - Max UID delta 0.053439 (UID 248) exceeds budget 0.005000\n"
+        }
+      ]
+    },
+    {
+      "title": "4. Import a validator query log",
+      "start_seconds": 82,
+      "duration_seconds": 14,
+      "caption": "Map a synthetic SN8 prediction log onto the real recorded SN8 metagraph, then run the guarded adapter for historical Taoshidev scoring.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "import-jsonl",
+            "--log",
+            "examples/sn8_taoshi/synthetic_predictions.jsonl",
+            "--base-fixture",
+            "fixtures/sn8_finney_live.json",
+            "--map",
+            "hotkey=miner.hotkey",
+            "--map",
+            "query_id=query.id",
+            "--map",
+            "response_text=response.text",
+            "--map",
+            "latency_ms=response.latency_ms",
+            "--map",
+            "status_code=response.status",
+            "--map",
+            "timestamp_block=block",
+            "--map",
+            "metadata=context",
+            "--source",
+            "synthetic_deterministic",
+            "-o",
+            "/tmp/bt-demo/sn8_imported.json"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "Imported 30 JSONL responses -> /tmp/bt-demo/sn8_imported.json (fixture='sn8_finney_blk9833943__jsonl_aa5c2f3b0675', source=synthetic_deterministic, sha256=78583d3ec031...)\n"
+        },
+        {
+          "command": [
+            "bt-replay",
+            "run",
+            "--fixture",
+            "/tmp/bt-demo/sn8_imported.json",
+            "--scoring",
+            "examples.sn8_taoshi.scoring:score_guarded"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "Run 'examples.sn8_taoshi.scoring:score_guarded' on sn8_finney_blk9833943__jsonl_aa5c2f3b0675: ok=True, weighted_uids=26, output_sha256=dccfb7d80c21...\n"
+        }
+      ]
+    },
+    {
+      "title": "5. Generate an HTML regression report",
+      "start_seconds": 96,
+      "duration_seconds": 8,
+      "caption": "Generate a self-contained report comparing both scoring versions under the stricter drift budget.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "report",
+            "--fixture",
+            "fixtures/sn1_finney_live.json",
+            "--baseline",
+            "examples.subnet_validator.scoring_v1:score_miners",
+            "--candidate",
+            "examples.subnet_validator.scoring_v2:score_miners",
+            "--max-l1",
+            "0.05",
+            "--max-uid-delta",
+            "0.005",
+            "-o",
+            "/tmp/bt-demo/report.html"
+          ],
+          "exit_code": 0,
+          "expected_exit": 0,
+          "output": "Generated static HTML report -> /tmp/bt-demo/report.html\n"
+        }
+      ]
+    },
+    {
+      "title": "Inspect the interactive report",
+      "start_seconds": 104,
+      "duration_seconds": 12,
+      "caption": "The locally generated report brings drift metrics and adversarial results together for review.",
+      "commands": []
+    },
+    {
+      "title": "6. Reject a modified fixture",
+      "start_seconds": 116,
+      "duration_seconds": 9,
+      "caption": "Change the identifier of a copied fixture while keeping its original checksum. Verification rejects the modified file.",
+      "commands": [
+        {
+          "command": [
+            "bt-replay",
+            "verify",
+            "/tmp/bt-demo/tampered.json"
+          ],
+          "exit_code": 1,
+          "expected_exit": 1,
+          "output": "ERROR: Fixture checksum mismatch in /tmp/bt-demo/tampered.json: stored='a660afda93fd61c0b437e78c04d1348a3f97d0e1c404e46a21524dc64980a282', computed='5a42c596e5d4ffeb12cd158465fc638144abbcb116bac6269db6ffed093eba64'\n"
+        }
+      ]
+    },
+    {
+      "title": "Add the gate to a subnet repository",
+      "start_seconds": 125,
+      "duration_seconds": 12,
+      "caption": "After checking out the subnet repository and setting up Python, use the reusable GitHub Action to enforce the same checks on pull requests.",
+      "commands": []
+    },
+    {
+      "title": "Try bt-replay",
+      "start_seconds": 137,
+      "duration_seconds": 8,
+      "caption": "Offline replay, adversarial testing and CI drift gating for your own subnet scoring function.",
+      "commands": []
+    }
+  ]
+}

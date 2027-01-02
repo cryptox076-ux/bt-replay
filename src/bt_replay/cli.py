@@ -50,7 +50,11 @@ def _cmd_record(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
-    fixture = load_fixture(args.fixture, verify=True)
+    try:
+        fixture = load_fixture(args.fixture, verify=True)
+    except (ValueError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     print(
         f"OK: {args.fixture} | schema={fixture.schema_version} | netuid={fixture.metagraph.netuid} "
         f"({fixture.metagraph.subnet_name}) | block={fixture.metagraph.block} | "

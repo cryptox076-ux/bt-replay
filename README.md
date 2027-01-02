@@ -184,6 +184,23 @@ bt_metagraph = fx.metagraph.to_bittensor_metagraph()  # real bittensor.Metagraph
 
 ---
 
+## Demo Video
+
+[Watch the 2 minute 25 second walkthrough](docs/demo/bt-replay-demo.mp4).
+It is a silent video with burned-in English captions, also available as
+[SRT subtitles](docs/demo/bt-replay-demo.srt). The
+[transcript](docs/demo/bt-replay-demo.json) contains the captured commands and output.
+
+To regenerate it, install Pillow and ffmpeg in addition to the project's dependencies:
+
+```bash
+pip install pillow
+python scripts/build_demo_video.py          # offline, bundled fixtures
+python scripts/build_demo_video.py --live   # also record a fresh read-only Finney snapshot
+```
+
+Chrome or Chromium is optional and captures the HTML report.
+
 ## Pitch
 
 See [docs/PITCH.md](docs/PITCH.md) for a summary of the project, its users and its roadmap.
